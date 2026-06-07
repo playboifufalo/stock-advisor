@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import Dashboard from './components/Dashboard'
 import Settings from './components/Settings'
 import StockNews from './components/StockNews'
+import DigestNews from './components/DigestNews'
 import SectorNews from './components/SectorNews'
 import ToastStack from './components/Toast'
 import Onboarding from './components/Onboarding'
@@ -9,7 +10,7 @@ import Widget from './components/Widget'
 import { useToast } from './hooks/useToast'
 import type {
   Portfolio, Tab, AnalysisReport, NewsItem,
-  ArticleSummary, DeepAnalysisReport, UserProfile, LivePrice, TickerSearchResult
+  ArticleSummary, DeepAnalysisReport, UserProfile, LivePrice, TickerSearchResult, DigestItem
 } from './types'
 
 declare global {
@@ -24,6 +25,9 @@ declare global {
       getNews: () => Promise<NewsItem[]>
       fetchArticle: (url: string) => Promise<string>
       getSectorNews: (tickers: string[]) => Promise<NewsItem[]>
+      getDigest: () => Promise<DigestItem[]>
+      getLoginItem: () => Promise<boolean>
+      setLoginItem: (enabled: boolean) => Promise<void>
       summarizeArticle: (url: string, title: string, ticker: string) => Promise<{ summary: ArticleSummary; articleText: string }>
       deepAnalyze: (q: string) => Promise<DeepAnalysisReport>
       getDeepHistory: () => Promise<DeepAnalysisReport[]>
@@ -47,6 +51,7 @@ const isWidget = new URLSearchParams(window.location.search).get('mode') === 'wi
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard')
+  const [newsSubTab, setNewsSubTab] = useState<'portfolio' | 'digest'>('portfolio')
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(false)
@@ -153,7 +158,21 @@ export default function App() {
             {tab === 'dashboard' && <Dashboard portfolio={portfolio} onError={toast.error} />}
             {tab === 'news' && (
               <div className="card h-full overflow-hidden flex flex-col">
-                <StockNews onError={toast.error} />
+                {/* Sub-navigation */}
+                <div className="flex gap-1 bg-peach-50 rounded-xl p-1 border border-peach-100 mb-4 shrink-0">
+                  {([
+                    { id: 'portfolio', label: 'Мой портфель' },
+                    { id: 'digest',    label: 'Дайджест' },
+                  ] as { id: 'portfolio' | 'digest'; label: string }[]).map(({ id, label }) => (
+                    <button key={id} onClick={() => setNewsSubTab(id)}
+                      className={`flex-1 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 ${
+                        newsSubTab === id ? 'bg-white text-peach-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                      }`}
+                    >{label}</button>
+                  ))}
+                </div>
+                {newsSubTab === 'portfolio' && <StockNews onError={toast.error} />}
+                {newsSubTab === 'digest'    && <DigestNews onError={toast.error} />}
               </div>
             )}
             {tab === 'markets' && (

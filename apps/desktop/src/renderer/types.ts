@@ -58,6 +58,14 @@ export interface ArticleSummary {
   impact: string
 }
 
+export interface DigestItem {
+  title: string
+  link: string
+  description: string
+  pubDate: Date | string
+  source: string
+}
+
 export interface DeepAnalysisReport {
   title: string
   sections: { heading: string; body: string }[]

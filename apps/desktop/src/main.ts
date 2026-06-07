@@ -7,7 +7,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') })
 
 import { scheduleAnalysis, runAnalysis } from '@stock-advisor/scheduler'
 import type { AnalysisReport, Holding, DeepAnalysisReport } from '@stock-advisor/ai-analyzer'
-import { fetchPortfolioNews, fetchArticleContent, fetchPortfolioQuotes, fetchQuote, searchTickers } from '@stock-advisor/data-fetcher'
+import { fetchPortfolioNews, fetchArticleContent, fetchPortfolioQuotes, fetchQuote, searchTickers, fetchDigestNews } from '@stock-advisor/data-fetcher'
 import { summarizeNewsItem, deepAnalyze } from '@stock-advisor/ai-analyzer'
 
 interface UserProfile {
@@ -293,6 +293,22 @@ ipcMain.handle('get-sector-news', async (_e, tickers: string[]) => {
     const data = await fetchPortfolioNews(tickers, 4)
     return { ok: true, data }
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) } }
+})
+
+ipcMain.handle('get-digest', async () => {
+  try {
+    const data = await fetchDigestNews()
+    return { ok: true, data }
+  } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) } }
+})
+
+ipcMain.handle('get-login-item', () => {
+  return { ok: true, data: app.getLoginItemSettings().openAtLogin }
+})
+
+ipcMain.handle('set-login-item', (_e, enabled: boolean) => {
+  app.setLoginItemSettings({ openAtLogin: enabled })
+  return { ok: true }
 })
 
 ipcMain.handle('open-link', (_e, url: string) => { shell.openExternal(url) })

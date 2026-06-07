@@ -259,6 +259,17 @@ export default function Settings({ portfolio, profile, onSave, onProfileSave, lo
   const [sectors, setSectors] = useState<string[]>(profile?.sectors ?? [])
   const [userName, setUserName] = useState(profile?.name ?? '')
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null)
+  const [loginItem, setLoginItemState] = useState(false)
+
+  useEffect(() => {
+    window.api.getLoginItem().then(setLoginItemState).catch(() => {/* ignore */})
+  }, [])
+
+  const toggleLoginItem = async () => {
+    const next = !loginItem
+    setLoginItemState(next)
+    await window.api.setLoginItem(next).catch(() => setLoginItemState(loginItem))
+  }
 
   const toggleSector = (id: string) =>
     setSectors((p) => p.includes(id) ? p.filter((s) => s !== id) : [...p, id])
@@ -478,6 +489,39 @@ export default function Settings({ portfolio, profile, onSave, onProfileSave, lo
           <div className={holdings.length > 0 ? 'border-t border-peach-100 pt-4' : ''}>
             <p className="text-xs text-gray-400 mb-2">Добавить акцию</p>
             <StockPicker onAdd={addHolding} />
+          </div>
+        </div>
+
+        {/* System */}
+        <div className="card space-y-3">
+          <h2 className="font-semibold text-gray-700">Система</h2>
+
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-700">Запускать при старте системы</p>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Приложение будет работать в фоне и присылать анализ 3×/день даже после перезагрузки
+              </p>
+            </div>
+            <button
+              onClick={toggleLoginItem}
+              className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 ml-4 ${
+                loginItem ? 'bg-peach-400' : 'bg-gray-200'
+              }`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                loginItem ? 'translate-x-5' : 'translate-x-0'
+              }`} />
+            </button>
+          </div>
+
+          <div className="bg-peach-50 border border-peach-100 rounded-xl px-3 py-2.5">
+            <p className="text-xs text-gray-600 leading-relaxed">
+              <span className="font-medium">Как работает 24/7:</span> когда ты закрываешь окно,
+              приложение не выходит — оно прячется в трей (иконка в строке меню).
+              Анализ портфеля в 08:00, 13:00 и 19:00 приходит уведомлением.
+              Включи «Запускать при старте», чтобы это работало после перезагрузки Mac.
+            </p>
           </div>
         </div>
 

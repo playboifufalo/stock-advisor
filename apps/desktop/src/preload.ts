@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AnalysisReport, ArticleSummary, DeepAnalysisReport } from '@stock-advisor/ai-analyzer'
-import type { NewsItem, TickerSearchResult } from '@stock-advisor/data-fetcher'
+import type { NewsItem, TickerSearchResult, DigestItem } from '@stock-advisor/data-fetcher'
 
 type IpcResult<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -39,6 +39,15 @@ contextBridge.exposeInMainWorld('api', {
   getSectorNews:      (tickers: string[]): Promise<NewsItem[]> =>
     ipcRenderer.invoke('get-sector-news', tickers)
       .then((r: IpcResult<NewsItem[]>) => unwrap(r)),
+  getDigest:          (): Promise<DigestItem[]> =>
+    ipcRenderer.invoke('get-digest')
+      .then((r: IpcResult<DigestItem[]>) => unwrap(r)),
+  getLoginItem:       (): Promise<boolean> =>
+    ipcRenderer.invoke('get-login-item')
+      .then((r: IpcResult<boolean>) => unwrap(r)),
+  setLoginItem:       (enabled: boolean): Promise<void> =>
+    ipcRenderer.invoke('set-login-item', enabled)
+      .then((r: IpcResult<void>) => unwrap(r)),
   openLink:           (url: string) => { ipcRenderer.invoke('open-link', url) },
   closeWidget:        () => { ipcRenderer.invoke('close-widget') },
   onUpdate:           (cb: (report: AnalysisReport) => void) => {
