@@ -43,6 +43,8 @@ function StockPicker({ onAdd }: PickerProps) {
   const [amount, setAmount] = useState('')
   const [shares, setShares] = useState('')
   const [date, setDate] = useState(today())
+  // Which field was last edited by the user (to avoid circular updates)
+  const [lastEdited, setLastEdited] = useState<'amount' | 'shares' | null>(null)
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -74,10 +76,20 @@ function StockPicker({ onAdd }: PickerProps) {
     finally { setQuoteLoading(false) }
   }
 
+  // Derived equivalents based on current quote price
+  const currentPrice = quote?.price ?? null
+  const sharesFromAmount = currentPrice && amount && !shares
+    ? parseFloat(amount) / currentPrice : null
+  const amountFromShares = currentPrice && shares && !amount
+    ? parseFloat(shares) * currentPrice : null
+
   const handleAdd = () => {
-    if (!selected || !amount || parseFloat(amount) <= 0) return
-    const sharesNum = shares ? parseFloat(shares) : undefined
-    const amountNum = parseFloat(amount)
+    if (!selected) return
+    const amountNum = amount ? parseFloat(amount)
+      : amountFromShares ? amountFromShares : 0
+    if (amountNum <= 0) return
+    const sharesNum = shares ? parseFloat(shares)
+      : sharesFromAmount ? sharesFromAmount : undefined
     const purchase: Purchase = {
       id: uid(),
       date,
@@ -89,6 +101,7 @@ function StockPicker({ onAdd }: PickerProps) {
     setQuote(null)
     setAmount('')
     setShares('')
+    setLastEdited(null)
     setDate(today())
   }
 
@@ -172,7 +185,7 @@ function StockPicker({ onAdd }: PickerProps) {
           {/* Purchase form */}
           <div className="px-4 py-3 bg-white space-y-3">
             <p className="text-xs text-gray-400 font-medium">Детали покупки</p>
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-2 flex-wrap items-end">
               <div>
                 <label className="block text-xs text-gray-400 mb-1">Дата</label>
                 <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
@@ -180,30 +193,51 @@ function StockPicker({ onAdd }: PickerProps) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Вложено $</label>
+                <label className="block text-xs text-gray-400 mb-1">
+                  Сумма $
+                  {amountFromShares != null && (
+                    <span className="ml-1 text-peach-500">≈ ${amountFromShares.toFixed(2)}</span>
+                  )}
+                </label>
                 <input type="number" placeholder="1500" value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => { setAmount(e.target.value); setLastEdited('amount') }}
                   onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
                   className="w-28 px-3 py-1.5 rounded-lg border border-peach-100 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-peach-300"
                 />
               </div>
+
+              <div className="text-xs text-gray-300 pb-2">или</div>
+
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Акций (опц.)</label>
+                <label className="block text-xs text-gray-400 mb-1">
+                  Акций
+                  {sharesFromAmount != null && (
+                    <span className="ml-1 text-peach-500">≈ {sharesFromAmount.toFixed(4)} шт</span>
+                  )}
+                </label>
                 <input type="number" placeholder="10" value={shares}
-                  onChange={(e) => setShares(e.target.value)}
+                  onChange={(e) => { setShares(e.target.value); setLastEdited('shares') }}
                   onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
                   className="w-24 px-3 py-1.5 rounded-lg border border-peach-100 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-peach-300"
                 />
               </div>
             </div>
+
+            {/* Confirmation hint */}
             {amount && shares && (
               <p className="text-xs text-gray-400">
                 Цена за акцию: ${(parseFloat(amount) / parseFloat(shares)).toFixed(2)}
               </p>
             )}
+            {currentPrice && !amount && !shares && (
+              <p className="text-xs text-gray-300">
+                Текущая цена: ${currentPrice.toFixed(2)} — введи сумму или количество акций
+              </p>
+            )}
+
             <button
               onClick={handleAdd}
-              disabled={!amount || parseFloat(amount) <= 0}
+              disabled={(!amount || parseFloat(amount) <= 0) && (!shares || parseFloat(shares) <= 0)}
               className="btn-primary w-full py-2 text-sm disabled:opacity-40"
             >
               Добавить в портфель

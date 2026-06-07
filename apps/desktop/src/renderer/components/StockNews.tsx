@@ -113,11 +113,13 @@ function ExpandedArticle({
 // ── article-only view (no AI) ─────────────────────────────────────────────────
 function ArticleView({
   text,
+  fallbackSummary,
   link,
   onAnalyze,
   analyzing
 }: {
   text: string
+  fallbackSummary?: string
   link: string
   onAnalyze: () => void
   analyzing: boolean
@@ -132,9 +134,11 @@ function ArticleView({
   const preview = paragraphs.slice(0, 5)
   const rest = paragraphs.slice(5)
 
+  const hasText = paragraphs.length > 0
+
   return (
     <div className="pt-3 space-y-3">
-      {paragraphs.length > 0 ? (
+      {hasText ? (
         <div className="space-y-2">
           {preview.map((p, i) => (
             <p key={i} className="text-xs text-gray-600 leading-relaxed">{p}</p>
@@ -151,8 +155,14 @@ function ArticleView({
             <p key={i} className="text-xs text-gray-600 leading-relaxed">{p}</p>
           ))}
         </div>
+      ) : fallbackSummary ? (
+        <div className="space-y-1.5">
+          <p className="text-xs text-gray-400 uppercase tracking-wide font-medium">Краткое описание</p>
+          <p className="text-xs text-gray-600 leading-relaxed">{fallbackSummary}</p>
+          <p className="text-xs text-gray-300 italic">Полный текст статьи недоступен — сайт закрыт или требует авторизации</p>
+        </div>
       ) : (
-        <p className="text-xs text-gray-400 italic">Текст статьи не удалось извлечь. Попробуй открыть оригинал.</p>
+        <p className="text-xs text-gray-400 italic">Текст статьи недоступен — сайт закрыт или требует авторизации.</p>
       )}
 
       <div className="flex items-center gap-3 pt-1 border-t border-peach-50">
@@ -194,8 +204,8 @@ function ArticleView({
 type CardState =
   | { status: 'idle' }
   | { status: 'loading-article' }
-  | { status: 'article'; articleText: string }
-  | { status: 'analyzing'; articleText: string }
+  | { status: 'article'; articleText: string; fallbackSummary?: string }
+  | { status: 'analyzing'; articleText: string; fallbackSummary?: string }
   | { status: 'done'; summary: ArticleSummary; articleText: string }
   | { status: 'error'; message: string }
 
@@ -217,7 +227,7 @@ function NewsCard({
         setCard({ status: 'loading-article' })
         try {
           const articleText = await window.api.fetchArticle(item.link)
-          setCard({ status: 'article', articleText })
+          setCard({ status: 'article', articleText, fallbackSummary: item.summary })
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err)
           setCard({ status: 'error', message: msg })
@@ -231,8 +241,9 @@ function NewsCard({
 
   // Step 2: user explicitly requests AI analysis
   const analyze = async () => {
-    const articleText = card.status === 'article' ? card.articleText : ''
-    setCard({ status: 'analyzing', articleText })
+    const articleText = card.status === 'article' || card.status === 'analyzing' ? card.articleText : ''
+    const fallbackSummary = card.status === 'article' || card.status === 'analyzing' ? card.fallbackSummary : undefined
+    setCard({ status: 'analyzing', articleText, fallbackSummary })
     try {
       const result = await window.api.summarizeArticle(item.link, item.title, item.ticker)
       setCard({ status: 'done', summary: result.summary, articleText: result.articleText || articleText })
@@ -292,6 +303,7 @@ function NewsCard({
           {(card.status === 'article' || card.status === 'analyzing') && (
             <ArticleView
               text={card.articleText}
+              fallbackSummary={card.fallbackSummary}
               link={item.link}
               onAnalyze={analyze}
               analyzing={card.status === 'analyzing'}

@@ -148,7 +148,9 @@ export default function Dashboard({ portfolio, onError }: Props) {
             >
               <div className="flex items-center justify-between mb-1.5">
                 <span className="font-bold text-gray-900 text-base">{h.ticker}</span>
-                <span className="tag-neutral">{weight}%</span>
+                {portfolio.holdings.length > 1 && (
+                  <span className="tag-neutral">{weight}%</span>
+                )}
               </div>
 
               {/* Current price */}
