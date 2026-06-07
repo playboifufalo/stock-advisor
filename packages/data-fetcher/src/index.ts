@@ -116,32 +116,77 @@ export async function fetchPortfolioNews(tickers: string[], perTicker = 3): Prom
     .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
 }
 
+// Selectors for elements that pollute article extraction (cookie banners, modals, etc.)
+const NOISE_SELECTORS = [
+  '[id*="cookie"]', '[class*="cookie"]',
+  '[id*="consent"]', '[class*="consent"]',
+  '[id*="gdpr"]', '[class*="gdpr"]',
+  '[id*="popup"]', '[class*="popup"]',
+  '[id*="modal"]', '[class*="modal"]',
+  '[id*="overlay"]', '[class*="overlay"]',
+  '[id*="banner"]', '[class*="banner"]',
+  '[id*="paywall"]', '[class*="paywall"]',
+  '[role="dialog"]', '[role="alertdialog"]',
+  '[aria-modal="true"]',
+  'nav', 'footer', 'aside',
+  'script', 'style', 'noscript',
+]
+
+const COOKIE_WORDS = /\b(cookie|cookies|consent|gdpr|accept all|privacy policy|we use|персональн)/gi
+
+function isCookiePolluted(text: string): boolean {
+  const words = text.split(/\s+/).length
+  const hits = (text.match(COOKIE_WORDS) ?? []).length
+  return words < 200 || hits / words > 0.04
+}
+
 export async function fetchArticleContent(url: string): Promise<string> {
   const { data } = await axios.get<string>(url, {
     headers: {
       'User-Agent':
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
         '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml'
+      Accept: 'text/html,application/xhtml+xml',
+      'Accept-Language': 'en-US,en;q=0.9',
     },
-    timeout: 10000
+    timeout: 12000,
+    maxRedirects: 5,
   })
 
   try {
     const { document } = parseHTML(data)
+
+    // Strip noise elements before Readability sees them
+    for (const sel of NOISE_SELECTORS) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(document as any).querySelectorAll(sel).forEach((el: { remove: () => void }) => el.remove())
+      } catch { /* ignore unsupported selectors in linkedom */ }
+    }
+
     const reader = new Readability(document as unknown as Document)
     const article = reader.parse()
+
     if (article?.textContent) {
-      return article.textContent
-        .replace(/\s{2,}/g, ' ')
-        .trim()
-        .slice(0, 4000)
+      const text = article.textContent.replace(/\s{2,}/g, ' ').trim()
+      if (!isCookiePolluted(text)) {
+        return text.slice(0, 4000)
+      }
     }
+
+    // Fallback: try meta description / og:description
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const doc = document as any
+    const metaDesc: string =
+      doc.querySelector('meta[property="og:description"]')?.getAttribute('content') ??
+      doc.querySelector('meta[name="description"]')?.getAttribute('content') ??
+      ''
+    if (metaDesc.length > 80) return metaDesc.slice(0, 4000)
   } catch {
     // fall through to regex fallback
   }
 
-  // Fallback: regex-based extraction
+  // Last resort: regex strip
   const text = data
     .replace(/<(script|style|svg|nav|footer|header|noscript|aside|iframe)[^>]*>[\s\S]*?<\/\1>/gi, '')
     .replace(/<[^>]+>/g, ' ')

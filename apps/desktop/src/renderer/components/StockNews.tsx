@@ -110,10 +110,92 @@ function ExpandedArticle({
   )
 }
 
+// ── article-only view (no AI) ─────────────────────────────────────────────────
+function ArticleView({
+  text,
+  link,
+  onAnalyze,
+  analyzing
+}: {
+  text: string
+  link: string
+  onAnalyze: () => void
+  analyzing: boolean
+}) {
+  const [showFull, setShowFull] = useState(false)
+
+  const paragraphs = text
+    .split(/\n{2,}|\.\s{2,}/)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 40)
+
+  const preview = paragraphs.slice(0, 5)
+  const rest = paragraphs.slice(5)
+
+  return (
+    <div className="pt-3 space-y-3">
+      {paragraphs.length > 0 ? (
+        <div className="space-y-2">
+          {preview.map((p, i) => (
+            <p key={i} className="text-xs text-gray-600 leading-relaxed">{p}</p>
+          ))}
+          {!showFull && rest.length > 0 && (
+            <button
+              onClick={() => setShowFull(true)}
+              className="text-xs text-peach-500 hover:text-peach-700 font-medium transition-colors"
+            >
+              Показать ещё {rest.length} абзац{rest.length === 1 ? '' : rest.length < 5 ? 'а' : 'ев'} ↓
+            </button>
+          )}
+          {showFull && rest.map((p, i) => (
+            <p key={i} className="text-xs text-gray-600 leading-relaxed">{p}</p>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-gray-400 italic">Текст статьи не удалось извлечь. Попробуй открыть оригинал.</p>
+      )}
+
+      <div className="flex items-center gap-3 pt-1 border-t border-peach-50">
+        <button
+          onClick={onAnalyze}
+          disabled={analyzing}
+          className="flex items-center gap-1.5 text-xs font-medium text-peach-600 hover:text-peach-800 disabled:opacity-50 transition-colors"
+        >
+          {analyzing ? (
+            <svg className="animate-spin w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+          ) : (
+            <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+              <path d="M7 1v2M7 11v2M1 7h2M11 7h2M3.22 3.22l1.41 1.41M9.37 9.37l1.41 1.41M3.22 10.78l1.41-1.41M9.37 4.63l1.41-1.41"
+                stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+            </svg>
+          )}
+          {analyzing ? 'Анализирую…' : 'Разобрать с AI'}
+        </button>
+
+        <button
+          onClick={() => window.api.openLink(link)}
+          className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-peach-500 transition-colors ml-auto"
+        >
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+            <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M7 1h4m0 0v4m0-4L5 7"
+              stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+          Оригинал
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ── per-card state ────────────────────────────────────────────────────────────
 type CardState =
   | { status: 'idle' }
-  | { status: 'loading' }
+  | { status: 'loading-article' }
+  | { status: 'article'; articleText: string }
+  | { status: 'analyzing'; articleText: string }
   | { status: 'done'; summary: ArticleSummary; articleText: string }
   | { status: 'error'; message: string }
 
@@ -127,14 +209,15 @@ function NewsCard({
   const [open, setOpen] = useState(false)
   const [card, setCard] = useState<CardState>({ status: 'idle' })
 
+  // Step 1: open card → fetch article text only (no AI, no tokens)
   const expand = async () => {
     if (!open) {
       setOpen(true)
       if (card.status === 'idle') {
-        setCard({ status: 'loading' })
+        setCard({ status: 'loading-article' })
         try {
-          const { summary, articleText } = await window.api.summarizeArticle(item.link, item.title, item.ticker)
-          setCard({ status: 'done', summary, articleText })
+          const articleText = await window.api.fetchArticle(item.link)
+          setCard({ status: 'article', articleText })
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err)
           setCard({ status: 'error', message: msg })
@@ -143,6 +226,20 @@ function NewsCard({
       }
     } else {
       setOpen(false)
+    }
+  }
+
+  // Step 2: user explicitly requests AI analysis
+  const analyze = async () => {
+    const articleText = card.status === 'article' ? card.articleText : ''
+    setCard({ status: 'analyzing', articleText })
+    try {
+      const result = await window.api.summarizeArticle(item.link, item.title, item.ticker)
+      setCard({ status: 'done', summary: result.summary, articleText: result.articleText || articleText })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      setCard({ status: 'error', message: msg })
+      onError?.(err)
     }
   }
 
@@ -178,18 +275,27 @@ function NewsCard({
       {/* Expanded body */}
       {open && (
         <div className="border-t border-peach-50 px-4 pb-4">
-          {card.status === 'loading' && (
+          {card.status === 'loading-article' && (
             <div className="flex items-center gap-2 py-4 text-gray-400 text-sm">
               <svg className="animate-spin w-4 h-4 text-peach-300 shrink-0" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
               </svg>
-              Загружаю статью и делаю сводку…
+              Загружаю статью…
             </div>
           )}
 
           {card.status === 'error' && (
             <p className="py-3 text-sm text-red-500">{card.message}</p>
+          )}
+
+          {(card.status === 'article' || card.status === 'analyzing') && (
+            <ArticleView
+              text={card.articleText}
+              link={item.link}
+              onAnalyze={analyze}
+              analyzing={card.status === 'analyzing'}
+            />
           )}
 
           {card.status === 'done' && (
@@ -254,7 +360,7 @@ export default function StockNews({ filterTicker, onError }: Props) {
       </div>
 
       <p className="text-xs text-gray-400 mb-3 shrink-0">
-        Нажми на новость — Claude сделает краткую сводку и покажет влияние на акцию
+        Нажми на новость — статья откроется бесплатно. Кнопка «Разобрать с AI» подключает Claude.
       </p>
 
       {/* List */}

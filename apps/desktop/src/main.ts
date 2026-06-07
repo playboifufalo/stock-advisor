@@ -243,6 +243,13 @@ ipcMain.handle('get-news', async () => {
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) } }
 })
 
+ipcMain.handle('fetch-article', async (_e, url: string) => {
+  try {
+    const text = await fetchArticleContent(url)
+    return { ok: true, data: text }
+  } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) } }
+})
+
 ipcMain.handle('summarize-article', async (_e, url: string, title: string, ticker: string) => {
   try {
     const articleText = await fetchArticleContent(url).catch(() => '')
@@ -277,6 +284,14 @@ ipcMain.handle('fetch-quote', async (_e, ticker: string) => {
   try {
     const q = await fetchQuote(ticker)
     return { ok: true, data: { ticker: q.ticker, price: q.price, change: q.change, changeAbs: q.changeAbs } }
+  } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) } }
+})
+
+ipcMain.handle('get-sector-news', async (_e, tickers: string[]) => {
+  try {
+    if (!tickers.length) return { ok: true, data: [] }
+    const data = await fetchPortfolioNews(tickers, 4)
+    return { ok: true, data }
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) } }
 })
 

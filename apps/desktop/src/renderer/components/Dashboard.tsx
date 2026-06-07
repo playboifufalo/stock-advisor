@@ -42,20 +42,94 @@ export default function Dashboard({ portfolio, onError }: Props) {
     (sum, h) => sum + h.purchases.reduce((s, p) => s + p.amount, 0), 0
   )
 
+  // Calculate total shares for a holding, using priceAtPurchase when shares not set explicitly
+  function calcShares(holding: Portfolio['holdings'][0]): number | null {
+    let total = 0
+    for (const p of holding.purchases) {
+      if (p.shares != null) {
+        total += p.shares
+      } else if (p.priceAtPurchase != null && p.priceAtPurchase > 0) {
+        total += p.amount / p.priceAtPurchase
+      } else {
+        return null
+      }
+    }
+    return total
+  }
+
+  // Total portfolio current value (null if any holding can't be calculated)
+  let totalCurrentValue: number | null = 0
+  for (const h of portfolio.holdings) {
+    const shares = calcShares(h)
+    const lp = priceMap[h.ticker]
+    if (shares != null && lp) {
+      totalCurrentValue = (totalCurrentValue ?? 0) + shares * lp.price
+    } else if (prices.length > 0) {
+      // Prices loaded but this holding can't be valued
+      totalCurrentValue = null
+      break
+    }
+  }
+  const totalPnl = totalCurrentValue != null ? totalCurrentValue - totalInvested : null
+  const totalPnlPct = totalPnl != null && totalInvested > 0 ? (totalPnl / totalInvested) * 100 : null
+
   const latestReport = portfolio.history[0] ?? null
 
   return (
     <div className="h-full flex flex-col gap-4 overflow-hidden">
+      {/* Portfolio summary bar */}
+      {portfolio.holdings.length > 0 && (
+        <div className="flex items-center gap-4 px-4 py-2.5 bg-white rounded-2xl border border-peach-100 shrink-0">
+          <div>
+            <p className="text-xs text-gray-400">Вложено</p>
+            <p className="text-sm font-semibold text-gray-800">
+              ${totalInvested.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            </p>
+          </div>
+
+          {totalCurrentValue != null ? (
+            <>
+              <div className="w-px h-8 bg-peach-100" />
+              <div>
+                <p className="text-xs text-gray-400">Сейчас</p>
+                <p className="text-sm font-semibold text-gray-800">
+                  ${totalCurrentValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                </p>
+              </div>
+              <div className="w-px h-8 bg-peach-100" />
+              <div>
+                <p className="text-xs text-gray-400">Итого P&L</p>
+                <p className={`text-sm font-bold ${(totalPnl ?? 0) >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                  {(totalPnl ?? 0) >= 0 ? '+' : ''}${(totalPnl ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                  {totalPnlPct != null && (
+                    <span className="font-medium text-xs ml-1">
+                      ({totalPnlPct >= 0 ? '+' : ''}{totalPnlPct.toFixed(1)}%)
+                    </span>
+                  )}
+                </p>
+              </div>
+            </>
+          ) : pricesLoading ? (
+            <>
+              <div className="w-px h-8 bg-peach-100" />
+              <div className="h-4 w-24 bg-peach-50 rounded animate-pulse" />
+            </>
+          ) : null}
+
+          <div className="ml-auto text-xs text-gray-300">
+            {prices.length > 0 ? 'Цены обновлены' : ''}
+          </div>
+        </div>
+      )}
+
       {/* Holdings row */}
       <div className="flex gap-3 overflow-x-auto pb-1 shrink-0">
         {portfolio.holdings.map((h) => {
           const invested = h.purchases.reduce((s, p) => s + p.amount, 0)
-          const totalShares = h.purchases.every((p) => p.shares != null)
-            ? h.purchases.reduce((s, p) => s + (p.shares ?? 0), 0)
-            : null
+          const totalShares = calcShares(h)
           const weight = totalInvested > 0 ? ((invested / totalInvested) * 100).toFixed(0) : '0'
           const lp = priceMap[h.ticker]
-          const currentValue = totalShares && lp ? totalShares * lp.price : null
+          const currentValue = totalShares != null && lp ? totalShares * lp.price : null
           const pnl = currentValue != null ? currentValue - invested : null
           const pnlPct = pnl != null && invested > 0 ? (pnl / invested) * 100 : null
           const isSelected = selectedTicker === h.ticker

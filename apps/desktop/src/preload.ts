@@ -33,6 +33,12 @@ contextBridge.exposeInMainWorld('api', {
   fetchQuote:         (ticker: string) =>
     ipcRenderer.invoke('fetch-quote', ticker)
       .then((r: IpcResult<{ ticker: string; price: number; change: number; changeAbs: number }>) => unwrap(r)),
+  fetchArticle:       (url: string): Promise<string> =>
+    ipcRenderer.invoke('fetch-article', url)
+      .then((r: IpcResult<string>) => unwrap(r)),
+  getSectorNews:      (tickers: string[]): Promise<NewsItem[]> =>
+    ipcRenderer.invoke('get-sector-news', tickers)
+      .then((r: IpcResult<NewsItem[]>) => unwrap(r)),
   openLink:           (url: string) => { ipcRenderer.invoke('open-link', url) },
   closeWidget:        () => { ipcRenderer.invoke('close-widget') },
   onUpdate:           (cb: (report: AnalysisReport) => void) => {

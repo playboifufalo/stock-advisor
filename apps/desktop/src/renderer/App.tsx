@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import Dashboard from './components/Dashboard'
 import Settings from './components/Settings'
 import StockNews from './components/StockNews'
+import SectorNews from './components/SectorNews'
 import ToastStack from './components/Toast'
 import Onboarding from './components/Onboarding'
 import Widget from './components/Widget'
@@ -21,6 +22,8 @@ declare global {
       getLivePrices: () => Promise<LivePrice[]>
       analyzeNow: () => Promise<void>
       getNews: () => Promise<NewsItem[]>
+      fetchArticle: (url: string) => Promise<string>
+      getSectorNews: (tickers: string[]) => Promise<NewsItem[]>
       summarizeArticle: (url: string, title: string, ticker: string) => Promise<{ summary: ArticleSummary; articleText: string }>
       deepAnalyze: (q: string) => Promise<DeepAnalysisReport>
       getDeepHistory: () => Promise<DeepAnalysisReport[]>
@@ -36,7 +39,8 @@ declare global {
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Портфель' },
   { id: 'news',      label: 'Новости'  },
-  { id: 'settings',  label: 'Настройки'}
+  { id: 'markets',   label: 'Рынки'    },
+  { id: 'settings',  label: 'Настройки'},
 ]
 
 const isWidget = new URLSearchParams(window.location.search).get('mode') === 'widget'
@@ -150,6 +154,11 @@ export default function App() {
             {tab === 'news' && (
               <div className="card h-full overflow-hidden flex flex-col">
                 <StockNews onError={toast.error} />
+              </div>
+            )}
+            {tab === 'markets' && (
+              <div className="card h-full overflow-hidden flex flex-col">
+                <SectorNews profile={profile} onError={toast.error} />
               </div>
             )}
             {tab === 'settings' && (

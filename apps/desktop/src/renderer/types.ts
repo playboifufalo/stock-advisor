@@ -65,4 +65,4 @@ export interface DeepAnalysisReport {
   timestamp: Date | string
 }
 
-export type Tab = 'dashboard' | 'news' | 'settings'
+export type Tab = 'dashboard' | 'news' | 'markets' | 'settings'
