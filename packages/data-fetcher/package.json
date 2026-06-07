@@ -1,0 +1,19 @@
+{
+  "name": "@stock-advisor/data-fetcher",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "axios": "^1.6.0",
+    "jsdom": "^29.1.1"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^28.0.3",
+    "@types/mozilla__readability": "^0.4.2",
+    "typescript": "^5.3.0"
+  }
+}

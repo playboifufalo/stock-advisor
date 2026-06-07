@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-cream text-gray-800;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-peach-50;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-peach-200 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-peach-300;
+  }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0)   scale(1);    }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-2xl shadow-sm border border-peach-100 p-5;
+  }
+
+  .btn-primary {
+    @apply bg-peach-400 hover:bg-peach-500 text-white font-medium px-4 py-2 rounded-xl transition-colors duration-150;
+  }
+
+  .btn-secondary {
+    @apply bg-peach-50 hover:bg-peach-100 text-peach-700 font-medium px-4 py-2 rounded-xl border border-peach-200 transition-colors duration-150;
+  }
+
+  .tag-positive {
+    @apply text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg text-sm font-medium;
+  }
+
+  .tag-negative {
+    @apply text-red-700 bg-red-50 px-2 py-0.5 rounded-lg text-sm font-medium;
+  }
+
+  .tag-neutral {
+    @apply text-gray-600 bg-gray-100 px-2 py-0.5 rounded-lg text-sm font-medium;
+  }
+}

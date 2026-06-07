@@ -1,0 +1,10 @@
+{
+  "name": "stock-advisor",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/desktop",
+    "build": "npm run build --workspace=apps/desktop",
+    "build:packages": "npm run build --workspaces --if-present"
+  }
+}

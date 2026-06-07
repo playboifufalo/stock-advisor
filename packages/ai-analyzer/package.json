@@ -1,0 +1,16 @@
+{
+  "name": "@stock-advisor/ai-analyzer",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.36.0",
+    "@stock-advisor/data-fetcher": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  }
+}
