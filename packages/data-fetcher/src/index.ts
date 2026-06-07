@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { JSDOM } from 'jsdom'
+import { parseHTML } from 'linkedom'
 import { Readability } from '@mozilla/readability'
 
 const YF_HEADERS = {
@@ -128,8 +128,8 @@ export async function fetchArticleContent(url: string): Promise<string> {
   })
 
   try {
-    const dom = new JSDOM(data, { url })
-    const reader = new Readability(dom.window.document)
+    const { document } = parseHTML(data)
+    const reader = new Readability(document as unknown as Document)
     const article = reader.parse()
     if (article?.textContent) {
       return article.textContent
